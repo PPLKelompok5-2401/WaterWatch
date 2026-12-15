@@ -1,0 +1,19 @@
+# Dependencies & Build
+node_modules/
+dist/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets & Local Data (WAJIB DIABAIKAN)
+.env
+.env.local
+*.db
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# OS & Editor
+.DS_Store
+Thumbs.db
