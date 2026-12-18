@@ -8,10 +8,12 @@ import {
   AdminArticleRecord,
   AdminTicketRecord,
   AdminUserRecord,
+  CategoryItem,
   HandlingStatus,
   Report,
 } from "../types/waterwatch";
 import { authService } from "../services/feature1_authService";
+import { categoryService } from "../services/feature2_categoryService";
 import { publicReportService } from "../services/feature5_publicReportService";
 import { adminVerificationService } from "../services/feature7_adminVerificationService";
 import { timelineResponseService } from "../services/feature8_timelineResponseService";
@@ -39,7 +41,8 @@ type IconName =
   | "clock"
   | "logout"
   | "settings"
-  | "help";
+  | "help"
+  | "tag";
 
 function Icon({
   name,
@@ -170,6 +173,12 @@ function Icon({
         <path d="M9.7 9a2.5 2.5 0 1 1 3.4 2.3c-.9.4-1.1 1-1.1 1.7M12 17h.01" />
       </>
     ),
+    tag: (
+      <>
+        <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42Z" />
+        <circle cx="7.5" cy="7.5" r="1" />
+      </>
+    ),
   };
   return (
     <svg
@@ -263,7 +272,7 @@ function getInitials(name: string): string {
 export function AdminPanel() {
   const navigate = useNavigate();
   const { user, loggedIn, isAdmin, authReady, logout } = useAuth();
-  const { refreshPublicReports } = useReportData();
+  const { refreshPublicReports, refreshCategories } = useReportData();
 
   const [section, setSection] = useState<Section>("reports");
   const [reportFilter, setReportFilter] = useState("Semua");
@@ -283,6 +292,18 @@ export function AdminPanel() {
   const [articleForm, setArticleForm] = useState({ title: "", category: "Edukasi Air", status: "Published", image: "" });
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [userForm, setUserForm] = useState({ name: "", email: "", password: "", role: "user" });
+
+  // === LANJUTAN CRUD NAILA (Users Edit & Delete) ===
+  const [editingUser, setEditingUser] = useState<AdminUserRecord | null>(null);
+  const [editUserForm, setEditUserForm] = useState({ name: "", role: "user", account_status: "Aktif" });
+
+  // === LANJUTAN CRUD NAILA (Master Kategori C-R-U-D) ===
+  const [categoriesModalOpen, setCategoriesModalOpen] = useState(false);
+  const [categoriesList, setCategoriesList] = useState<CategoryItem[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(false);
+  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
+  const [categoryForm, setCategoryForm] = useState({ name: "", description: "" });
+  const [crudBusy, setCrudBusy] = useState(false);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -493,6 +514,127 @@ export function AdminPanel() {
       showToast(`Tiket ${ticket.id} diperbarui menjadi ${nextStatus}`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal memperbarui tiket");
+    }
+  };
+
+  // =========================================================================
+  // LANJUTAN HANDLER CRUD NAILA: Edit Penuh & Hapus Pengguna
+  // =========================================================================
+  const openEditUserModal = (u: AdminUserRecord) => {
+    setEditingUser(u);
+    setEditUserForm({ name: u.name, role: u.role, account_status: u.status });
+  };
+
+  const handleSaveEditUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser || !editUserForm.name.trim()) {
+      showToast("Nama pengguna wajib diisi");
+      return;
+    }
+    setCrudBusy(true);
+    try {
+      await authService.updateUser(editingUser.id, {
+        name: editUserForm.name.trim(),
+        role: editUserForm.role,
+        account_status: editUserForm.account_status,
+      });
+      setEditingUser(null);
+      await loadWorkspaceData();
+      showToast("Data pengguna berhasil diperbarui");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal memperbarui pengguna");
+    } finally {
+      setCrudBusy(false);
+    }
+  };
+
+  const handleDeleteUser = async (u: AdminUserRecord) => {
+    if (u.id === user?.id) {
+      showToast("Tidak dapat menghapus akun admin yang sedang login");
+      return;
+    }
+    if (!window.confirm(`Hapus pengguna "${u.name}" (${u.email})? Seluruh laporannya juga akan terhapus.`)) {
+      return;
+    }
+    setCrudBusy(true);
+    try {
+      await authService.deleteUser(u.id);
+      await loadWorkspaceData();
+      showToast(`Pengguna ${u.name} berhasil dihapus`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal menghapus pengguna");
+    } finally {
+      setCrudBusy(false);
+    }
+  };
+
+  // =========================================================================
+  // LANJUTAN HANDLER CRUD NAILA: Master Kategori (C-R-U-D)
+  // =========================================================================
+  const loadCategoriesModalData = async () => {
+    setLoadingCategories(true);
+    try {
+      const data = await categoryService.getAllCategories();
+      setCategoriesList(Array.isArray(data) ? data : []);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal memuat daftar kategori");
+    } finally {
+      setLoadingCategories(false);
+    }
+  };
+
+  const openCategoriesModal = () => {
+    setCategoriesModalOpen(true);
+    setEditingCategoryId(null);
+    setCategoryForm({ name: "", description: "" });
+    loadCategoriesModalData();
+  };
+
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!categoryForm.name.trim() || !categoryForm.description.trim()) {
+      showToast("Nama dan deskripsi kategori wajib diisi");
+      return;
+    }
+    setCrudBusy(true);
+    try {
+      if (editingCategoryId !== null) {
+        await categoryService.updateCategory(
+          editingCategoryId,
+          categoryForm.name.trim(),
+          categoryForm.description.trim()
+        );
+        showToast("Kategori berhasil diperbarui");
+      } else {
+        await categoryService.createCategory(
+          categoryForm.name.trim(),
+          categoryForm.description.trim()
+        );
+        showToast("Kategori baru berhasil ditambahkan");
+      }
+      setEditingCategoryId(null);
+      setCategoryForm({ name: "", description: "" });
+      await loadCategoriesModalData();
+      refreshCategories();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal menyimpan kategori");
+    } finally {
+      setCrudBusy(false);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: CategoryItem) => {
+    if (!window.confirm(`Hapus kategori "${cat.name}"?`)) return;
+    setCrudBusy(true);
+    try {
+      await categoryService.deleteCategory(cat.id);
+      await loadCategoriesModalData();
+      refreshCategories();
+      showToast(`Kategori "${cat.name}" berhasil dihapus`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Kategori masih dipakai laporan aktif");
+    } finally {
+      setCrudBusy(false);
     }
   };
 
@@ -713,6 +855,12 @@ export function AdminPanel() {
               </div>
               <div className="flex items-center gap-2.5">
                 <button
+                  onClick={openCategoriesModal}
+                  className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
+                >
+                  <Icon name="tag" size={15} /> Kategori
+                </button>
+                <button
                   onClick={exportData}
                   className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700"
                 >
@@ -829,13 +977,17 @@ export function AdminPanel() {
                     onApprove={handleApprove}
                     onReject={handleReject}
                     onUpdateStatus={handleCycleHandlingStatus}
+                    onOpenCategories={openCategoriesModal}
                   />
                 )}
                 {section === "users" && (
                   <UsersSection
                     users={users}
+                    currentAdminId={user?.id}
                     onAddClick={() => setUserModalOpen(true)}
                     onToggleStatus={handleToggleUserStatus}
+                    onEdit={openEditUserModal}
+                    onDelete={handleDeleteUser}
                   />
                 )}
                 {section === "articles" && (
@@ -1000,6 +1152,193 @@ export function AdminPanel() {
         </div>
       )}
 
+      {/* === MODAL EDIT PENGGUNA (CRUD Naila) === */}
+      {editingUser && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4">
+          <form
+            onSubmit={handleSaveEditUser}
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <h3 className="text-base font-extrabold text-slate-900">Edit Data Pengguna</h3>
+            <p className="mt-0.5 text-[11px] text-slate-400">{editingUser.email}</p>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600">Nama Lengkap</label>
+                <input
+                  value={editUserForm.name}
+                  onChange={(e) => setEditUserForm({ ...editUserForm, name: e.target.value })}
+                  className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400"
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600">Peran / Role</label>
+                  <select
+                    value={editUserForm.role}
+                    onChange={(e) => setEditUserForm({ ...editUserForm, role: e.target.value })}
+                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400"
+                  >
+                    <option value="user">Pelapor (User)</option>
+                    <option value="admin">Administrator (Admin)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600">Status Akun</label>
+                  <select
+                    value={editUserForm.account_status}
+                    onChange={(e) => setEditUserForm({ ...editUserForm, account_status: e.target.value })}
+                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400"
+                  >
+                    <option value="Aktif">Aktif</option>
+                    <option value="Ditangguhkan">Ditangguhkan</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={crudBusy}
+                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700"
+              >
+                Simpan Perubahan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* === MODAL KELOLA MASTER KATEGORI (CRUD Naila) === */}
+      {categoriesModalOpen && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Kelola Master Kategori Laporan</h3>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Tambah, ubah, atau hapus kategori masalah air & sanitasi untuk formulir pelaporan.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCategoriesModalOpen(false)}
+                className="rounded-lg px-2.5 py-1 text-xs font-bold text-slate-400 hover:bg-slate-100"
+              >
+                Tutup
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSaveCategory}
+              className="mt-4 rounded-xl border border-blue-100 bg-blue-50/40 p-4"
+            >
+              <div className="text-[11px] font-extrabold text-blue-700">
+                {editingCategoryId !== null ? `Edit Kategori #${editingCategoryId}` : "Tambah Kategori Baru"}
+              </div>
+              <div className="mt-2 grid grid-cols-[1fr_1.6fr] gap-2.5">
+                <input
+                  value={categoryForm.name}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, name: e.target.value })}
+                  placeholder="Nama kategori (mis. Sumur Warga)"
+                  className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-blue-400"
+                  required
+                />
+                <input
+                  value={categoryForm.description}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, description: e.target.value })}
+                  placeholder="Deskripsi singkat kategori..."
+                  className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-blue-400"
+                  required
+                />
+              </div>
+              <div className="mt-2.5 flex justify-end gap-2">
+                {editingCategoryId !== null && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingCategoryId(null);
+                      setCategoryForm({ name: "", description: "" });
+                    }}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-600"
+                  >
+                    Batal Edit
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={crudBusy}
+                  className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-blue-700"
+                >
+                  <Icon name={editingCategoryId !== null ? "check" : "plus"} size={13} />
+                  {editingCategoryId !== null ? "Simpan Perubahan" : "Tambah Kategori"}
+                </button>
+              </div>
+            </form>
+
+            <div className="mt-4 max-h-64 overflow-y-auto rounded-xl border border-slate-200">
+              {loadingCategories ? (
+                <div className="py-10 text-center text-xs text-slate-400">Memuat kategori...</div>
+              ) : (
+                <table className="w-full">
+                  <thead className="bg-slate-50 text-left text-[9px] font-extrabold uppercase tracking-wider text-slate-400">
+                    <tr>
+                      <th className="px-4 py-2.5">Nama Kategori</th>
+                      <th className="px-3 py-2.5">Deskripsi</th>
+                      <th className="w-[120px] px-4 py-2.5 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {categoriesList.map((cat) => (
+                      <tr key={cat.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 text-xs font-bold text-slate-800">{cat.name}</td>
+                        <td className="px-3 py-3 text-[11px] text-slate-500">{cat.description}</td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCategoryId(cat.id);
+                                setCategoryForm({ name: cat.name, description: cat.description });
+                              }}
+                              className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 hover:text-blue-700"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              disabled={crudBusy}
+                              onClick={() => handleDeleteCategory(cat)}
+                              className="rounded-lg border border-red-200 px-2 py-1 text-[10px] font-bold text-red-600 hover:bg-red-50"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {!categoriesList.length && (
+                      <tr>
+                        <td colSpan={3} className="py-8 text-center text-xs text-slate-400">
+                          Belum ada kategori.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-2xl">
           <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-500">
@@ -1041,6 +1380,7 @@ function ReportsSection({
   onApprove,
   onReject,
   onUpdateStatus,
+  onOpenCategories,
 }: {
   allCount: number;
   counts: Record<string, number>;
@@ -1060,12 +1400,21 @@ function ReportsSection({
   onApprove: (id: string) => void;
   onReject: (id: string) => void;
   onUpdateStatus: (r: Report) => void;
+  onOpenCategories: () => void;
 }) {
   return (
     <div>
       <SectionHeading
         title="Kelola Laporan Lingkungan"
         description="Verifikasi dan pantau perkembangan seluruh laporan yang masuk dari database."
+        actions={
+          <button
+            onClick={onOpenCategories}
+            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-[11px] font-bold text-slate-700 hover:border-blue-200 hover:text-blue-700"
+          >
+            <Icon name="tag" size={14} /> Kelola Master Kategori
+          </button>
+        }
       />
       <div className="mx-6 mb-4 flex gap-1 rounded-xl bg-slate-50 p-1">
         {["Semua", "Menunggu", "Diproses", "Selesai", "Ditolak"].map((item) => (
@@ -1177,12 +1526,18 @@ function ReportsSection({
 
 function UsersSection({
   users,
+  currentAdminId,
   onAddClick,
   onToggleStatus,
+  onEdit,
+  onDelete,
 }: {
   users: AdminUserRecord[];
+  currentAdminId?: string;
   onAddClick: () => void;
   onToggleStatus: (u: AdminUserRecord) => void;
+  onEdit: (u: AdminUserRecord) => void;
+  onDelete: (u: AdminUserRecord) => void;
 }) {
   return (
     <div>
@@ -1231,12 +1586,28 @@ function UsersSection({
                 </Badge>
               </td>
               <td className="px-3 text-right">
-                <button
-                  onClick={() => onToggleStatus(u)}
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-[10px] font-bold text-slate-600 hover:text-blue-700"
-                >
-                  {u.status === "Aktif" ? "Tangguhkan" : "Aktifkan"}
-                </button>
+                <div className="inline-flex items-center gap-1.5">
+                  <button
+                    onClick={() => onToggleStatus(u)}
+                    className="rounded-lg border border-slate-200 px-2 py-1.5 text-[10px] font-bold text-slate-600 hover:text-blue-700"
+                  >
+                    {u.status === "Aktif" ? "Tangguhkan" : "Aktifkan"}
+                  </button>
+                  <button
+                    onClick={() => onEdit(u)}
+                    className="rounded-lg border border-blue-200 bg-blue-50/60 px-2 py-1.5 text-[10px] font-bold text-blue-700 hover:bg-blue-100"
+                  >
+                    Edit
+                  </button>
+                  {u.id !== currentAdminId && (
+                    <button
+                      onClick={() => onDelete(u)}
+                      className="rounded-lg border border-red-200 px-2 py-1.5 text-[10px] font-bold text-red-600 hover:bg-red-50"
+                    >
+                      Hapus
+                    </button>
+                  )}
+                </div>
               </td>
             </tr>
           ))}
