@@ -317,11 +317,114 @@ def delete_my_report(
     return {"message": f"Laporan {report_id} berhasil dihapus."}
 
 
+# =========================================================================
+# ANGGOTA 4: CRUD BUKTI FOTO LAPORAN (/api/reports/{report_id}/photos)
+# =========================================================================
+@app.get("/api/reports/{report_id}/photos")
+def list_report_photos(
+    report_id: str,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    report = db.query(ReportModel).filter(ReportModel.id == report_id).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Laporan tidak ditemukan.")
+    if report.verification_status != "Disetujui":
+        _check_report_owner_or_admin(report, current_user)
+    return [serialize_photo(p) for p in report.photos]
 
-# =========================================================================
-# [TODO - PR #3 ANGGOTA 4]: CRUD BUKTI FOTO LAPORAN (/api/reports/{report_id}/photos)
-# Endpoint GET, POST, PUT, DELETE foto laporan ditambahkan pada PR #3.
-# =========================================================================
+
+@app.post("/api/reports/{report_id}/photos", status_code=201)
+async def add_report_photo(
+    report_id: str,
+    file: UploadFile = File(...),
+    image_alt: Optional[str] = Form(default=None),
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    report = db.query(ReportModel).filter(ReportModel.id == report_id).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Laporan tidak ditemukan.")
+    _check_report_owner_or_admin(report, current_user)
+
+    photo_url, mime_type, size_bytes = await save_uploaded_image(file, report_id)
+    photo = ReportPhotoModel(
+        report_id=report.id,
+        photo_url=photo_url,
+        image_alt=(image_alt or "").strip() or f"Foto pendukung untuk {report.title}",
+        mime_type=mime_type,
+        size_bytes=size_bytes,
+    )
+    db.add(photo)
+    db.commit()
+    db.refresh(photo)
+    return serialize_photo(photo)
+
+
+@app.put("/api/reports/{report_id}/photos/{photo_id}")
+async def update_report_photo(
+    report_id: str,
+    photo_id: int,
+    image_alt: Optional[str] = Form(default=None),
+    file: Optional[UploadFile] = File(default=None),
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    report = db.query(ReportModel).filter(ReportModel.id == report_id).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Laporan tidak ditemukan.")
+    _check_report_owner_or_admin(report, current_user)
+
+    photo = (
+        db.query(ReportPhotoModel)
+        .filter(ReportPhotoModel.id == photo_id, ReportPhotoModel.report_id == report_id)
+        .first()
+    )
+    if not photo:
+        raise HTTPException(status_code=404, detail="Foto laporan tidak ditemukan.")
+
+    if image_alt is not None and image_alt.strip():
+        photo.image_alt = image_alt.strip()
+
+    if file is not None and file.filename:
+        photo_url, mime_type, size_bytes = await save_uploaded_image(file, report_id)
+        photo.photo_url = photo_url
+        photo.mime_type = mime_type
+        photo.size_bytes = size_bytes
+
+    db.commit()
+    db.refresh(photo)
+    return serialize_photo(photo)
+
+
+@app.delete("/api/reports/{report_id}/photos/{photo_id}")
+def delete_report_photo(
+    report_id: str,
+    photo_id: int,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    report = db.query(ReportModel).filter(ReportModel.id == report_id).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Laporan tidak ditemukan.")
+    _check_report_owner_or_admin(report, current_user)
+
+    photo = (
+        db.query(ReportPhotoModel)
+        .filter(ReportPhotoModel.id == photo_id, ReportPhotoModel.report_id == report_id)
+        .first()
+    )
+    if not photo:
+        raise HTTPException(status_code=404, detail="Foto laporan tidak ditemukan.")
+    if len(report.photos) <= 1:
+        raise HTTPException(
+            status_code=400,
+            detail="Laporan harus memiliki minimal 1 foto pendukung. Unggah foto pengganti terlebih dahulu.",
+        )
+    db.delete(photo)
+    db.commit()
+    return {"message": f"Foto #{photo_id} berhasil dihapus."}
+
 
 @app.get("/")
 def health():
