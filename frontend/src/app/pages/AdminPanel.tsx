@@ -714,7 +714,6 @@ export function AdminPanel() {
       setCrudBusy(false);
     }
   };
-
   const exportData = () => {
     const rows = [
       "ID,Judul,Pelapor,Lokasi,Tanggal,Status",
@@ -1548,7 +1547,6 @@ export function AdminPanel() {
           </div>
         </div>
       )}
-
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-2xl">
           <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-500">
