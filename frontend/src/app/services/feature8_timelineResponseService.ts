@@ -1,16 +1,49 @@
-/**
- * Base Timeline & Tickets Service (Tahap 1).
- * [TODO - PR #5 Fadil]: Tambahkan listAdminResponses, addAdminResponse, updateAdminResponse, deleteAdminResponse.
- * [TODO - PR #7 Anggota 7]: Tambahkan getMyTickets, createTicket, deleteTicket.
- */
 import { apiRequest } from "./apiClient";
-import { AdminTicketRecord, TimelineEntry } from "../types/waterwatch";
+import { AdminResponseItem, AdminTicketRecord, Report, TimelineEntry } from "../types/waterwatch";
 
 export const timelineResponseService = {
   async getReportTimeline(reportId: string): Promise<TimelineEntry[]> {
     return apiRequest<TimelineEntry[]>(`/api/reports/${encodeURIComponent(reportId)}/timeline`);
   },
 
+  // CRUD Tanggapan Admin (Fadil - PR #4)
+  async listAdminResponses(reportId: string): Promise<AdminResponseItem[]> {
+    return apiRequest<AdminResponseItem[]>(
+      `/api/admin/reports/${encodeURIComponent(reportId)}/responses`
+    );
+  },
+
+  async addAdminResponse(reportId: string, response_text: string): Promise<Report> {
+    return apiRequest<Report>(`/api/admin/reports/${encodeURIComponent(reportId)}/responses`, {
+      method: "POST",
+      body: JSON.stringify({ response_text }),
+    });
+  },
+
+  async updateAdminResponse(
+    reportId: string,
+    responseId: number,
+    response_text: string
+  ): Promise<Report> {
+    return apiRequest<Report>(
+      `/api/admin/reports/${encodeURIComponent(reportId)}/responses/${responseId}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ response_text }),
+      }
+    );
+  },
+
+  async deleteAdminResponse(reportId: string, responseId: number): Promise<Report> {
+    return apiRequest<Report>(
+      `/api/admin/reports/${encodeURIComponent(reportId)}/responses/${responseId}`,
+      {
+        method: "DELETE",
+      }
+    );
+  },
+
+  // Base Tickets (CRUD penuh createTicket, getMyTickets, deleteTicket ditambahkan Adit pada PR #6)
   async getTickets(): Promise<AdminTicketRecord[]> {
     return apiRequest<AdminTicketRecord[]>("/api/tickets");
   },

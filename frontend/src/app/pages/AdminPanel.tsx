@@ -42,7 +42,8 @@ type IconName =
   | "logout"
   | "settings"
   | "help"
-  | "tag";
+  | "tag"
+  | "message";
 
 function Icon({
   name,
@@ -179,6 +180,11 @@ function Icon({
         <circle cx="7.5" cy="7.5" r="1" />
       </>
     ),
+    message: (
+      <>
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </>
+    ),
   };
   return (
     <svg
@@ -303,6 +309,11 @@ export function AdminPanel() {
   const [loadingCategories, setLoadingCategories] = useState(false);
   const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
   const [categoryForm, setCategoryForm] = useState({ name: "", description: "" });
+  // === LANJUTAN CRUD FADIL (Tanggapan Admin C-R-U-D per Laporan) ===
+  const [activeReportForResponses, setActiveReportForResponses] = useState<Report | null>(null);
+  const [newResponseText, setNewResponseText] = useState("");
+  const [editingResponseId, setEditingResponseId] = useState<number | null>(null);
+  const [editingResponseText, setEditingResponseText] = useState("");
   const [crudBusy, setCrudBusy] = useState(false);
 
   const showToast = (message: string) => {
@@ -375,6 +386,7 @@ export function AdminPanel() {
           location: r.location,
           date: r.date,
           status: uiStatus,
+          responseCount: r.adminResponseItems?.length ?? r.adminResponses.length,
         };
       }),
     [reports]
@@ -638,6 +650,70 @@ export function AdminPanel() {
     }
   };
 
+  // =========================================================================
+  // LANJUTAN HANDLER CRUD FADIL: Tanggapan Admin (C-R-U-D)
+  // =========================================================================
+  const syncSingleReport = (updated: Report) => {
+    setReports((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+    setActiveReportForResponses((cur) => (cur && cur.id === updated.id ? updated : cur));
+  };
+
+  const handleAddReportResponse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeReportForResponses || !newResponseText.trim()) return;
+    setCrudBusy(true);
+    try {
+      const updated = await timelineResponseService.addAdminResponse(
+        activeReportForResponses.id,
+        newResponseText.trim()
+      );
+      syncSingleReport(updated);
+      setNewResponseText("");
+      showToast("Tanggapan admin berhasil ditambahkan");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal menambahkan tanggapan");
+    } finally {
+      setCrudBusy(false);
+    }
+  };
+
+  const handleSaveEditReportResponse = async (responseId: number) => {
+    if (!activeReportForResponses || !editingResponseText.trim()) return;
+    setCrudBusy(true);
+    try {
+      const updated = await timelineResponseService.updateAdminResponse(
+        activeReportForResponses.id,
+        responseId,
+        editingResponseText.trim()
+      );
+      syncSingleReport(updated);
+      setEditingResponseId(null);
+      setEditingResponseText("");
+      showToast("Tanggapan admin berhasil diperbarui");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal memperbarui tanggapan");
+    } finally {
+      setCrudBusy(false);
+    }
+  };
+
+  const handleDeleteReportResponse = async (responseId: number) => {
+    if (!activeReportForResponses) return;
+    if (!window.confirm("Hapus tanggapan admin ini?")) return;
+    setCrudBusy(true);
+    try {
+      const updated = await timelineResponseService.deleteAdminResponse(
+        activeReportForResponses.id,
+        responseId
+      );
+      syncSingleReport(updated);
+      showToast("Tanggapan admin berhasil dihapus");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal menghapus tanggapan");
+    } finally {
+      setCrudBusy(false);
+    }
+  };
   const exportData = () => {
     const rows = [
       "ID,Judul,Pelapor,Lokasi,Tanggal,Status",
@@ -977,6 +1053,11 @@ export function AdminPanel() {
                     onApprove={handleApprove}
                     onReject={handleReject}
                     onUpdateStatus={handleCycleHandlingStatus}
+                    onOpenResponses={(rep) => {
+                      setActiveReportForResponses(rep);
+                      setEditingResponseId(null);
+                      setNewResponseText("");
+                    }}
                     onOpenCategories={openCategoriesModal}
                   />
                 )}
@@ -1339,6 +1420,133 @@ export function AdminPanel() {
         </div>
       )}
 
+      {/* === MODAL TANGGAPAN ADMIN (CRUD Fadil) === */}
+      {activeReportForResponses && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="text-[10px] font-extrabold text-blue-600">
+                  {activeReportForResponses.id}
+                </div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Tanggapan Admin — {activeReportForResponses.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveReportForResponses(null)}
+                className="rounded-lg px-2 py-1 text-xs font-bold text-slate-400 hover:bg-slate-100"
+              >
+                Tutup
+              </button>
+            </div>
+
+            <div className="mt-4 max-h-60 space-y-2.5 overflow-y-auto pr-1">
+              {(activeReportForResponses.adminResponseItems || []).length === 0 ? (
+                <p className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-400">
+                  Belum ada tanggapan resmi Admin pada laporan ini.
+                </p>
+              ) : (
+                (activeReportForResponses.adminResponseItems || []).map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+                  >
+                    {editingResponseId === item.id ? (
+                      <div className="space-y-2">
+                        <textarea
+                          value={editingResponseText}
+                          onChange={(e) => setEditingResponseText(e.target.value)}
+                          rows={2}
+                          className="w-full rounded-lg border border-blue-300 bg-white p-2 text-xs outline-none"
+                        />
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditingResponseId(null)}
+                            className="rounded-lg border border-slate-200 px-2.5 py-1 text-[10px] font-bold text-slate-600"
+                          >
+                            Batal
+                          </button>
+                          <button
+                            type="button"
+                            disabled={crudBusy}
+                            onClick={() => handleSaveEditReportResponse(item.id)}
+                            className="rounded-lg bg-blue-600 px-2.5 py-1 text-[10px] font-bold text-white"
+                          >
+                            Simpan
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-xs leading-relaxed text-slate-700">{item.text}</p>
+                        <div className="mt-2 flex items-center justify-between">
+                          <span className="text-[10px] text-slate-400">{item.createdAt}</span>
+                          <div className="flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingResponseId(item.id);
+                                setEditingResponseText(item.text);
+                              }}
+                              className="rounded-md bg-white px-2 py-1 text-[10px] font-bold text-blue-600 ring-1 ring-slate-200 hover:bg-blue-50"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              disabled={crudBusy}
+                              onClick={() => handleDeleteReportResponse(item.id)}
+                              className="rounded-md bg-white px-2 py-1 text-[10px] font-bold text-red-600 ring-1 ring-slate-200 hover:bg-red-50"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form
+              onSubmit={handleAddReportResponse}
+              className="mt-4 space-y-2 border-t border-slate-100 pt-4"
+            >
+              <label className="block text-[11px] font-bold text-slate-600">
+                Tambah Tanggapan Baru
+              </label>
+              <textarea
+                value={newResponseText}
+                onChange={(e) => setNewResponseText(e.target.value)}
+                rows={2}
+                placeholder="Tulis tanggapan atau tindak lanjut resmi untuk pelapor..."
+                className="w-full rounded-xl border border-slate-200 p-2.5 text-xs outline-none focus:border-blue-400"
+                required
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveReportForResponses(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="submit"
+                  disabled={crudBusy}
+                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700"
+                >
+                  Kirim Tanggapan
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-2xl">
           <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-500">
@@ -1380,6 +1588,7 @@ function ReportsSection({
   onApprove,
   onReject,
   onUpdateStatus,
+  onOpenResponses,
   onOpenCategories,
 }: {
   allCount: number;
@@ -1394,19 +1603,21 @@ function ReportsSection({
     location: string;
     date: string;
     status: string;
+    responseCount: number;
   }[];
   filter: string;
   setFilter: (v: string) => void;
   onApprove: (id: string) => void;
   onReject: (id: string) => void;
   onUpdateStatus: (r: Report) => void;
+  onOpenResponses: (r: Report) => void;
   onOpenCategories: () => void;
 }) {
   return (
     <div>
       <SectionHeading
         title="Kelola Laporan Lingkungan"
-        description="Verifikasi dan pantau perkembangan seluruh laporan yang masuk dari database."
+        description="Verifikasi laporan masuk, perbarui status penanganan, dan kelola tanggapan resmi Admin."
         actions={
           <button
             onClick={onOpenCategories}
@@ -1477,31 +1688,39 @@ function ReportsSection({
                   </Badge>
                 </td>
                 <td className="px-3 text-right">
-                  {report.status === "Menunggu" ? (
-                    <div className="inline-flex items-center gap-1.5">
+                  <div className="inline-flex items-center gap-1.5">
+                    {report.status === "Menunggu" ? (
+                      <>
+                        <button
+                          onClick={() => onApprove(report.id)}
+                          className="rounded-lg bg-blue-600 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-blue-700"
+                        >
+                          Setujui
+                        </button>
+                        <button
+                          onClick={() => onReject(report.id)}
+                          className="rounded-lg border border-red-200 px-2.5 py-1.5 text-[10px] font-bold text-red-600 hover:bg-red-50"
+                        >
+                          Tolak
+                        </button>
+                      </>
+                    ) : report.status !== "Ditolak" ? (
                       <button
-                        onClick={() => onApprove(report.id)}
-                        className="rounded-lg bg-blue-600 px-2.5 py-2 text-[10px] font-bold text-white hover:bg-blue-700"
+                        onClick={() => onUpdateStatus(report.raw)}
+                        className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-600 hover:border-blue-200 hover:text-blue-700"
                       >
-                        Setujui
+                        Update Status
                       </button>
-                      <button
-                        onClick={() => onReject(report.id)}
-                        className="rounded-lg border border-red-200 px-2.5 py-2 text-[10px] font-bold text-red-600 hover:bg-red-50"
-                      >
-                        Tolak
-                      </button>
-                    </div>
-                  ) : report.status === "Ditolak" ? (
-                    <span className="text-[10px] font-semibold text-slate-400">Ditolak</span>
-                  ) : (
+                    ) : null}
                     <button
-                      onClick={() => onUpdateStatus(report.raw)}
-                      className="rounded-lg border border-slate-200 px-3 py-2 text-[10px] font-bold text-slate-600 hover:border-blue-200 hover:text-blue-700"
+                      onClick={() => onOpenResponses(report.raw)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1.5 text-[10px] font-bold text-blue-700 hover:bg-blue-100"
+                      title="Kelola Tanggapan Admin (CRUD)"
                     >
-                      Update Status
+                      <Icon name="message" size={12} />
+                      Tanggapan ({report.responseCount})
                     </button>
-                  )}
+                  </div>
                 </td>
               </tr>
             ))}
