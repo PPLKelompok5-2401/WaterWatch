@@ -314,6 +314,9 @@ export function AdminPanel() {
   const [newResponseText, setNewResponseText] = useState("");
   const [editingResponseId, setEditingResponseId] = useState<number | null>(null);
   const [editingResponseText, setEditingResponseText] = useState("");
+  // === LANJUTAN CRUD BRILLYAN (Full Edit Artikel Modal) ===
+  const [editingArticle, setEditingArticle] = useState<AdminArticleRecord | null>(null);
+  const [editArticleForm, setEditArticleForm] = useState({ title: "", category: "Edukasi Air", status: "Published", image: "" });
   const [crudBusy, setCrudBusy] = useState(false);
 
   const showToast = (message: string) => {
@@ -714,6 +717,44 @@ export function AdminPanel() {
       setCrudBusy(false);
     }
   };
+
+  // =========================================================================
+  // LANJUTAN HANDLER CRUD BRILLYAN: Full Edit Artikel Edukasi
+  // =========================================================================
+  const openEditArticleModal = (art: AdminArticleRecord) => {
+    setEditingArticle(art);
+    setEditArticleForm({
+      title: art.title,
+      category: art.category,
+      status: art.status,
+      image: art.image,
+    });
+  };
+
+  const handleSaveEditArticle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingArticle || !editArticleForm.title.trim()) {
+      showToast("Judul artikel wajib diisi");
+      return;
+    }
+    setCrudBusy(true);
+    try {
+      const updated = await publicReportService.updateArticle(editingArticle.id, {
+        title: editArticleForm.title.trim(),
+        category: editArticleForm.category.trim() || "Edukasi Air",
+        status: editArticleForm.status,
+        image: editArticleForm.image.trim() || editingArticle.image,
+      });
+      setArticles((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+      setEditingArticle(null);
+      showToast("Artikel berhasil diperbarui");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal memperbarui artikel");
+    } finally {
+      setCrudBusy(false);
+    }
+  };
+
   const exportData = () => {
     const rows = [
       "ID,Judul,Pelapor,Lokasi,Tanggal,Status",
@@ -1076,6 +1117,7 @@ export function AdminPanel() {
                     articles={articles}
                     onAddClick={() => setArticleModalOpen(true)}
                     onToggleStatus={handleToggleArticleStatus}
+                    onEdit={openEditArticleModal}
                     onDelete={handleDeleteArticle}
                   />
                 )}
@@ -1547,6 +1589,81 @@ export function AdminPanel() {
           </div>
         </div>
       )}
+
+      {/* === MODAL EDIT PENUH ARTIKEL (CRUD Brillyan) === */}
+      {editingArticle && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4">
+          <form
+            onSubmit={handleSaveEditArticle}
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <h3 className="text-base font-extrabold text-slate-900">Edit Artikel Edukasi</h3>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600">Judul Artikel</label>
+                <input
+                  value={editArticleForm.title}
+                  onChange={(e) => setEditArticleForm({ ...editArticleForm, title: e.target.value })}
+                  className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400"
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600">Kategori</label>
+                  <input
+                    value={editArticleForm.category}
+                    onChange={(e) =>
+                      setEditArticleForm({ ...editArticleForm, category: e.target.value })
+                    }
+                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600">Status</label>
+                  <select
+                    value={editArticleForm.status}
+                    onChange={(e) =>
+                      setEditArticleForm({ ...editArticleForm, status: e.target.value })
+                    }
+                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400"
+                  >
+                    <option value="Published">Published</option>
+                    <option value="Draft">Draft</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600">URL Gambar</label>
+                <input
+                  value={editArticleForm.image}
+                  onChange={(e) =>
+                    setEditArticleForm({ ...editArticleForm, image: e.target.value })
+                  }
+                  className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400"
+                />
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingArticle(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={crudBusy}
+                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700"
+              >
+                Simpan Perubahan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-2xl">
           <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-500">
@@ -1850,11 +1967,13 @@ function ArticlesSection({
   articles,
   onAddClick,
   onToggleStatus,
+  onEdit,
   onDelete,
 }: {
   articles: AdminArticleRecord[];
   onAddClick: () => void;
   onToggleStatus: (a: AdminArticleRecord) => void;
+  onEdit: (a: AdminArticleRecord) => void;
   onDelete: (a: AdminArticleRecord) => void;
 }) {
   return (
@@ -1906,8 +2025,17 @@ function ArticlesSection({
                   </span>
                   <div className="flex gap-1">
                     <button
-                      aria-label="Ubah status artikel"
+                      aria-label="Toggle status publikasi"
+                      title="Publish / Draft"
                       onClick={() => onToggleStatus(article)}
+                      className="grid h-7 w-7 place-items-center rounded-lg bg-slate-50 text-slate-500 hover:bg-emerald-50 hover:text-emerald-600"
+                    >
+                      <Icon name="check" size={13} />
+                    </button>
+                    <button
+                      aria-label="Edit artikel"
+                      title="Edit artikel"
+                      onClick={() => onEdit(article)}
                       className="grid h-7 w-7 place-items-center rounded-lg bg-slate-50 text-slate-500 hover:bg-blue-50 hover:text-blue-600"
                     >
                       <Icon name="edit" size={13} />
