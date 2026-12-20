@@ -6,7 +6,7 @@ export const timelineResponseService = {
     return apiRequest<TimelineEntry[]>(`/api/reports/${encodeURIComponent(reportId)}/timeline`);
   },
 
-  // CRUD Tanggapan Admin (Fadil - PR #4)
+  // CRUD Tanggapan Admin (Anggota 5)
   async listAdminResponses(reportId: string): Promise<AdminResponseItem[]> {
     return apiRequest<AdminResponseItem[]>(
       `/api/admin/reports/${encodeURIComponent(reportId)}/responses`
@@ -43,9 +43,24 @@ export const timelineResponseService = {
     );
   },
 
-  // Base Tickets (CRUD penuh createTicket, getMyTickets, deleteTicket ditambahkan Adit pada PR #6)
+  // CRUD Tiket Bantuan (Anggota 7)
+  async getMyTickets(): Promise<AdminTicketRecord[]> {
+    return apiRequest<AdminTicketRecord[]>("/api/tickets/mine");
+  },
+
   async getTickets(): Promise<AdminTicketRecord[]> {
     return apiRequest<AdminTicketRecord[]>("/api/tickets");
+  },
+
+  async createTicket(payload: {
+    subject: string;
+    sender?: string;
+    priority?: string;
+  }): Promise<AdminTicketRecord> {
+    return apiRequest<AdminTicketRecord>("/api/tickets", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
   },
 
   async updateTicket(
@@ -59,5 +74,11 @@ export const timelineResponseService = {
         body: JSON.stringify(payload),
       }
     );
+  },
+
+  async deleteTicket(ticketId: string): Promise<void> {
+    await apiRequest(`/api/tickets/${encodeURIComponent(ticketId.replace("#", ""))}`, {
+      method: "DELETE",
+    });
   },
 };
