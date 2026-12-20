@@ -1,14 +1,21 @@
 """
-MICROSERVICE 3: public_service.py (Port 5003) — SKELETON TAHAP 1
-- [TODO - PR #6 Brillyan]: Endpoint /api/public/reports, /api/public/stats, dan CRUD /api/articles
+MICROSERVICE 3: public_service.py (Port 5003)
+Penanggung Jawab: Developer 3 (Brillyan)
+- Fitur 5: Eksplorasi & Filter Laporan Publik (/api/public/reports) + Kelola Artikel Edukasi CRUD (/api/articles)
+- Fitur 6: Kalkulasi & Agregasi Statistik Laporan (/api/public/stats)
 """
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from typing import Optional
+from fastapi import FastAPI, Depends, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 import uvicorn
 
-from db import Base, engine, SessionLocal, get_allowed_origins
+from db import Base, engine, SessionLocal, get_db, get_allowed_origins
+from models import UserModel, ReportModel, ArticleModel
+from schemas import ArticleCreateRequest, ArticleUpdateRequest, serialize_report
+from auth_utils import require_admin
 from seed import ensure_defaults
 
 
@@ -24,8 +31,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="WaterWatch Public Reports, Articles & Stats Service (Microservice 3 - Port 5003)",
-    version="3.0.0",
+    title="WaterWatch Public & Statistics Service (Microservice 3 - Port 5003)",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -46,7 +53,155 @@ async def add_tunnel_headers(request: Request, call_next):
     return response
 
 
-# [TODO - PR #6 Brillyan]: Tambahkan endpoint /api/public/reports, /api/articles (CRUD), dan /api/public/stats di sini.
+# =========================================================================
+# FITUR 5: LAPORAN PUBLIK (Hanya Disetujui) & KELOLA ARTIKEL EDUKASI CRUD
+# =========================================================================
+@app.get("/api/public/reports")
+def get_approved_public_reports(
+    category: Optional[str] = Query(None),
+    region: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    query = db.query(ReportModel).filter(ReportModel.verification_status == "Disetujui")
+    if category and category != "Semua Kategori":
+        query = query.filter(ReportModel.category_name == category)
+    if region and region != "Semua Wilayah":
+        query = query.filter(ReportModel.region == region)
+    if status and status != "Semua Status":
+        query = query.filter(ReportModel.handling_status == status)
+
+    reports = query.order_by(ReportModel.created_at.desc()).all()
+    serialized = [serialize_report(r, include_reporter_name=False) for r in reports]
+    if q:
+        q_low = q.lower()
+        serialized = [
+            r for r in serialized
+            if q_low in f"{r['title']} {r['location']} {r['description']} {r['category']}".lower()
+        ]
+    return serialized
+
+
+@app.get("/api/public/reports/{report_id}")
+def get_public_report_detail(report_id: str, db: Session = Depends(get_db)):
+    report = (
+        db.query(ReportModel)
+        .filter(ReportModel.id == report_id, ReportModel.verification_status == "Disetujui")
+        .first()
+    )
+    if not report:
+        raise HTTPException(status_code=404, detail="Laporan publik tidak ditemukan atau belum disetujui.")
+    return serialize_report(report, include_reporter_name=False)
+
+
+@app.get("/api/articles")
+def list_articles(db: Session = Depends(get_db)):
+    articles = db.query(ArticleModel).order_by(ArticleModel.id.desc()).all()
+    return [
+        {
+            "id": a.id,
+            "title": a.title,
+            "category": a.category,
+            "date": a.date_label,
+            "status": a.status,
+            "image": a.image,
+        }
+        for a in articles
+    ]
+
+
+@app.post("/api/articles", status_code=201)
+def create_article(
+    payload: ArticleCreateRequest,
+    _admin: UserModel = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    art = ArticleModel(
+        title=payload.title.strip(),
+        category=payload.category.strip(),
+        date_label=payload.date,
+        status=payload.status,
+        image=payload.image,
+    )
+    db.add(art)
+    db.commit()
+    db.refresh(art)
+    return {
+        "id": art.id,
+        "title": art.title,
+        "category": art.category,
+        "date": art.date_label,
+        "status": art.status,
+        "image": art.image,
+    }
+
+
+@app.put("/api/articles/{article_id}")
+def update_article(
+    article_id: int,
+    payload: ArticleUpdateRequest,
+    _admin: UserModel = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    art = db.query(ArticleModel).filter(ArticleModel.id == article_id).first()
+    if not art:
+        raise HTTPException(status_code=404, detail="Artikel tidak ditemukan.")
+    if payload.title is not None:
+        art.title = payload.title.strip()
+    if payload.category is not None:
+        art.category = payload.category.strip()
+    if payload.status is not None:
+        art.status = payload.status.strip()
+    if payload.image is not None:
+        art.image = payload.image.strip()
+    db.commit()
+    db.refresh(art)
+    return {
+        "id": art.id,
+        "title": art.title,
+        "category": art.category,
+        "date": art.date_label,
+        "status": art.status,
+        "image": art.image,
+    }
+
+
+@app.delete("/api/articles/{article_id}")
+def delete_article(
+    article_id: int,
+    _admin: UserModel = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    art = db.query(ArticleModel).filter(ArticleModel.id == article_id).first()
+    if not art:
+        raise HTTPException(status_code=404, detail="Artikel tidak ditemukan.")
+    db.delete(art)
+    db.commit()
+    return {"message": f"Artikel {article_id} berhasil dihapus."}
+
+
+# =========================================================================
+# FITUR 6: AGREGASI & STATISTIK LAPORAN (/api/public/stats)
+# =========================================================================
+@app.get("/api/public/stats")
+def get_public_stats(db: Session = Depends(get_db)):
+    all_reports = db.query(ReportModel).all()
+    approved = [r for r in all_reports if r.verification_status == "Disetujui"]
+    return {
+        "public": {
+            "totalApproved": len(approved),
+            "selesai": len([r for r in approved if r.handling_status == "Selesai"]),
+            "sedangDitangani": len([r for r in approved if r.handling_status == "Sedang Ditangani"]),
+            "belumDitangani": len([r for r in approved if r.handling_status == "Belum Ditangani"]),
+        },
+        "adminSummary": {
+            "totalAll": len(all_reports),
+            "menungguVerifikasi": len([r for r in all_reports if r.verification_status == "Menunggu Verifikasi"]),
+            "disetujui": len(approved),
+            "ditolak": len([r for r in all_reports if r.verification_status == "Ditolak"]),
+        },
+    }
 
 
 @app.get("/")
