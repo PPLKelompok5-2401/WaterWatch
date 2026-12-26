@@ -91,6 +91,11 @@ def ensure_schema_columns() -> None:
         if "user_id" not in tkt_cols:
             alter_statements.append("ALTER TABLE tickets ADD COLUMN user_id VARCHAR(64) NULL")
 
+    if "articles" in existing_tables:
+        art_cols = {c["name"] for c in insp.get_columns("articles")}
+        if "content" not in art_cols:
+            alter_statements.append("ALTER TABLE articles ADD COLUMN content TEXT NULL")
+
     if alter_statements:
         with engine.connect() as conn:
             for stmt in alter_statements:

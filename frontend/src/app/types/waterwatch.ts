@@ -112,6 +112,7 @@ export interface AdminArticleRecord {
   id: number;
   title: string;
   category: string;
+  content?: string;
   date: string;
   status: string;
   image: string;

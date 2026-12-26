@@ -10,6 +10,7 @@ import { About } from "./pages/About";
 import { Privacy } from "./pages/Privacy";
 import { Terms } from "./pages/Terms";
 import { AdminPanel } from "./pages/AdminPanel";
+import { Articles } from "./pages/Articles";
 
 export const router = createBrowserRouter([
   { path: "/", Component: Home },
@@ -25,6 +26,8 @@ export const router = createBrowserRouter([
   { path: "/create", Component: CreateReport },
   { path: "/auth", Component: Auth },
   { path: "/login", Component: Auth },
+  { path: "/artikel", Component: Articles },
+  { path: "/articles", Component: Articles },
   { path: "/tentang", Component: About },
   { path: "/about", Component: About },
   { path: "/privasi", Component: Privacy },
