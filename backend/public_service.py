@@ -95,20 +95,47 @@ def get_public_report_detail(report_id: str, db: Session = Depends(get_db)):
     return serialize_report(report, include_reporter_name=False)
 
 
+def serialize_article(a: ArticleModel) -> dict:
+    return {
+        "id": a.id,
+        "title": a.title,
+        "category": a.category,
+        "content": a.content or "",
+        "date": a.date_label,
+        "status": a.status,
+        "image": a.image,
+    }
+
+
 @app.get("/api/articles")
-def list_articles(db: Session = Depends(get_db)):
-    articles = db.query(ArticleModel).order_by(ArticleModel.id.desc()).all()
-    return [
-        {
-            "id": a.id,
-            "title": a.title,
-            "category": a.category,
-            "date": a.date_label,
-            "status": a.status,
-            "image": a.image,
-        }
-        for a in articles
-    ]
+def list_articles(
+    status: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    query = db.query(ArticleModel)
+    if status and status != "Semua":
+        query = query.filter(ArticleModel.status == status)
+    if category and category != "Semua Kategori":
+        query = query.filter(ArticleModel.category == category)
+    articles = query.order_by(ArticleModel.id.desc()).all()
+    serialized = [serialize_article(a) for a in articles]
+    if q:
+        q_low = q.lower()
+        serialized = [
+            a for a in serialized
+            if q_low in f"{a['title']} {a['category']} {a['content']}".lower()
+        ]
+    return serialized
+
+
+@app.get("/api/articles/{article_id}")
+def get_article_detail(article_id: int, db: Session = Depends(get_db)):
+    art = db.query(ArticleModel).filter(ArticleModel.id == article_id).first()
+    if not art:
+        raise HTTPException(status_code=404, detail="Artikel tidak ditemukan.")
+    return serialize_article(art)
 
 
 @app.post("/api/articles", status_code=201)
@@ -120,6 +147,7 @@ def create_article(
     art = ArticleModel(
         title=payload.title.strip(),
         category=payload.category.strip(),
+        content=(payload.content or "").strip(),
         date_label=payload.date,
         status=payload.status,
         image=payload.image,
@@ -127,14 +155,7 @@ def create_article(
     db.add(art)
     db.commit()
     db.refresh(art)
-    return {
-        "id": art.id,
-        "title": art.title,
-        "category": art.category,
-        "date": art.date_label,
-        "status": art.status,
-        "image": art.image,
-    }
+    return serialize_article(art)
 
 
 @app.put("/api/articles/{article_id}")
@@ -151,20 +172,15 @@ def update_article(
         art.title = payload.title.strip()
     if payload.category is not None:
         art.category = payload.category.strip()
+    if payload.content is not None:
+        art.content = payload.content.strip()
     if payload.status is not None:
         art.status = payload.status.strip()
     if payload.image is not None:
         art.image = payload.image.strip()
     db.commit()
     db.refresh(art)
-    return {
-        "id": art.id,
-        "title": art.title,
-        "category": art.category,
-        "date": art.date_label,
-        "status": art.status,
-        "image": art.image,
-    }
+    return serialize_article(art)
 
 
 @app.delete("/api/articles/{article_id}")

@@ -4,7 +4,7 @@ Repositori resmi **Kelompok 5 (PPLKelompok5-2401)** dengan arsitektur **Monorepo
 - `frontend/`: React + Vite + TypeScript + Tailwind + Leaflet (Peta Interaktif Jabodetabek)
 - `backend/`: 4 Microservices Python FastAPI (Port `5001`–`5004`) + 1 API Gateway (Port `5000`) + SQLAlchemy (TiDB Cloud / SQLite)
 
-## Pembagian Tim (6 Developer = 7 CRUD Penuh + 1 Project Manager)
+## Pembagian Tim (7 Anggota Lengkap — 7 CRUD Penuh + Portal Artikel User)
 
 | Urutan PR | Anggota | Peran & Entitas CRUD | Ruang Lingkup |
 | :---: | :--- | :--- | :--- |
@@ -14,7 +14,7 @@ Repositori resmi **Kelompok 5 (PPLKelompok5-2401)** dengan arsitektur **Monorepo
 | **PR #4** | **Fadil** | **Report Responses CRUD & Verifikasi** | `feature8` (responses), Modal Tanggapan Admin di `AdminPanel.tsx`, `admin_service.py` (Verifikasi & `/responses` CRUD) |
 | **PR #5** | **Brillyan** | **Articles CRUD** + Publik & Peta | `Home.tsx`, `PublicReports.tsx`, `ReportDetail.tsx`, `SimulationMap.tsx`, Edit Artikel di `AdminPanel.tsx`, `public_service.py` (Port 5003) |
 | **PR #6** | **Adit** | **Tickets CRUD** + Pytest QA | `SupportTicketModal.tsx`, `feature8` (tickets), Edit/Hapus Tiket di `AdminPanel.tsx`, `admin_service.py` (`/api/tickets` CRUD), `tests/test_microservices.py` |
-| **PM** | **Alif** | **Project Manager** | Manajemen Sprint, Jira Board, pemantauan antrean PR #2–#6, dan dokumentasi proyek |
+| **PR #7 (PM)** | **Alif** | **Artikel Edukasi User & Publik** + PM | `UserArticlesSection.tsx`, `ArticleDetailModal.tsx`, halaman `/artikel` (`Articles.tsx`), integrasi artikel di `Dashboard.tsx`, `Home.tsx`, `Header.tsx`, `Footer.tsx`, field `content` artikel di `public_service.py` & `AdminPanel.tsx`, `tests/test_articles_alif.py` |
 
 ## Menjalankan Lokal
 

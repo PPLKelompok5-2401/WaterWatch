@@ -107,6 +107,7 @@ class ArticleModel(Base):
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     title = Column(String(255), nullable=False)
     category = Column(String(80), nullable=False)
+    content = Column(Text, nullable=True, default="")
     date_label = Column(String(64), default="Hari ini")
     status = Column(String(30), default="Published", nullable=False)
     image = Column(Text, nullable=False)

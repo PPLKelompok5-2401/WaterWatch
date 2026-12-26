@@ -17,6 +17,7 @@ export function Header() {
   const isHome = path === "/";
   const isReports = path.startsWith("/laporan-publik") || path.startsWith("/reports");
   const isDashboard = path.startsWith("/dashboard") || path.startsWith("/laporan-saya");
+  const isArticles = path.startsWith("/artikel") || path.startsWith("/articles");
   const isAbout = path === "/tentang" || path === "/about";
 
   const go = (target: string) => {
@@ -71,6 +72,9 @@ export function Header() {
               Dashboard Saya
             </button>
           )}
+          <button className={isArticles ? "active" : ""} onClick={() => go("/artikel")}>
+            Artikel
+          </button>
           <button className={isAbout ? "active" : ""} onClick={() => go("/tentang")}>
             Tentang WaterWatch
           </button>
@@ -139,6 +143,7 @@ export function Header() {
             <button onClick={() => go("/laporan-publik")}>Laporan Publik</button>
             {loggedIn && <button onClick={() => go("/dashboard")}>Dashboard Saya</button>}
             {isAdmin && <button onClick={() => go("/admin")}>Dashboard Admin</button>}
+            <button onClick={() => go("/artikel")}>Artikel</button>
             <button onClick={() => go("/tentang")}>Tentang WaterWatch</button>
           </nav>
           <form className="mobile-search" onSubmit={submitSearch}>

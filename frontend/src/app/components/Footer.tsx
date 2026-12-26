@@ -25,6 +25,7 @@ export function Footer() {
               <h3>Navigasi</h3>
               <button onClick={() => go("/")}>Beranda</button>
               <button onClick={() => go("/laporan-publik")}>Laporan Publik</button>
+              <button onClick={() => go("/artikel")}>Artikel Edukasi</button>
               <button onClick={() => go("/tentang")}>Tentang WaterWatch</button>
             </div>
             <div>

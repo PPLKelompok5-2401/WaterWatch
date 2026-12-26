@@ -13,6 +13,7 @@ import { VerificationBadge } from "../components/VerificationBadge";
 import { StatusBadge } from "../components/StatusBadge";
 import { EditReportModal } from "../components/reports/EditReportModal";
 import { SupportTicketModal } from "../components/SupportTicketModal";
+import { UserArticlesSection } from "../components/UserArticlesSection";
 
 export function Dashboard() {
   const { loggedIn, authReady, user } = useAuth();
@@ -193,6 +194,15 @@ export function Dashboard() {
               ))}
             </div>
           )}
+
+          <UserArticlesSection
+            limit={3}
+            compact
+            showAllLink
+            eyebrow="Artikel untuk Pelapor"
+            heading="Artikel Edukasi Terbaru"
+            description="Artikel yang dipublikasikan oleh Admin WaterWatch seputar air bersih dan sanitasi lingkungan."
+          />
         </section>
       </main>
       <Footer />

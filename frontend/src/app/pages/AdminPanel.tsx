@@ -293,7 +293,7 @@ export function AdminPanel() {
 
   // Modal state for creating article / adding user (Base v2)
   const [articleModalOpen, setArticleModalOpen] = useState(false);
-  const [articleForm, setArticleForm] = useState({ title: "", category: "Edukasi Air", status: "Published", image: "" });
+  const [articleForm, setArticleForm] = useState({ title: "", category: "Edukasi Air", content: "", status: "Published", image: "" });
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [userForm, setUserForm] = useState({ name: "", email: "", password: "", role: "user" });
 
@@ -316,7 +316,7 @@ export function AdminPanel() {
 
   // === LANJUTAN CRUD ANGGOTA 6 (Full Edit Artikel Modal) ===
   const [editingArticle, setEditingArticle] = useState<AdminArticleRecord | null>(null);
-  const [editArticleForm, setEditArticleForm] = useState({ title: "", category: "Edukasi Air", status: "Published", image: "" });
+  const [editArticleForm, setEditArticleForm] = useState({ title: "", category: "Edukasi Air", content: "", status: "Published", image: "" });
 
   // === LANJUTAN CRUD ANGGOTA 7 (Full Edit & Delete Tiket Bantuan) ===
   const [editingTicket, setEditingTicket] = useState<AdminTicketRecord | null>(null);
@@ -489,6 +489,7 @@ export function AdminPanel() {
       const created = await publicReportService.createArticle({
         title: articleForm.title.trim(),
         category: articleForm.category.trim() || "Edukasi Air",
+        content: articleForm.content.trim(),
         status: articleForm.status,
         image:
           articleForm.image.trim() ||
@@ -496,7 +497,7 @@ export function AdminPanel() {
       });
       setArticles((prev) => [created, ...prev]);
       setArticleModalOpen(false);
-      setArticleForm({ title: "", category: "Edukasi Air", status: "Published", image: "" });
+      setArticleForm({ title: "", category: "Edukasi Air", content: "", status: "Published", image: "" });
       showToast("Artikel baru berhasil disimpan");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal menyimpan artikel");
@@ -730,6 +731,7 @@ export function AdminPanel() {
     setEditArticleForm({
       title: art.title,
       category: art.category,
+      content: art.content || "",
       status: art.status,
       image: art.image,
     });
@@ -746,6 +748,7 @@ export function AdminPanel() {
       const updated = await publicReportService.updateArticle(editingArticle.id, {
         title: editArticleForm.title.trim(),
         category: editArticleForm.category.trim() || "Edukasi Air",
+        content: editArticleForm.content.trim(),
         status: editArticleForm.status,
         image: editArticleForm.image.trim() || editingArticle.image,
       });
@@ -1244,6 +1247,16 @@ export function AdminPanel() {
                   placeholder="https://..."
                 />
               </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600">Isi / Ringkasan Artikel</label>
+                <textarea
+                  rows={4}
+                  value={articleForm.content}
+                  onChange={(e) => setArticleForm({ ...articleForm, content: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-xs outline-none focus:border-blue-400"
+                  placeholder="Tulis isi artikel edukasi yang akan dibaca pengguna di Dashboard & halaman Artikel..."
+                />
+              </div>
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <button
@@ -1699,6 +1712,18 @@ export function AdminPanel() {
                     setEditArticleForm({ ...editArticleForm, image: e.target.value })
                   }
                   className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600">Isi / Ringkasan Artikel</label>
+                <textarea
+                  rows={4}
+                  value={editArticleForm.content}
+                  onChange={(e) =>
+                    setEditArticleForm({ ...editArticleForm, content: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-xs outline-none focus:border-blue-400"
+                  placeholder="Tulis isi artikel edukasi..."
                 />
               </div>
             </div>

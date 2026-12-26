@@ -89,6 +89,7 @@ class AdminResponseUpdateRequest(BaseModel):
 class ArticleCreateRequest(BaseModel):
     title: str
     category: str
+    content: Optional[str] = ""
     date: str = "Hari ini"
     status: str = "Published"
     image: str = "https://images.unsplash.com/photo-1643216629413-a33aece1d915?auto=format&fit=crop&w=480&q=80"
@@ -97,6 +98,7 @@ class ArticleCreateRequest(BaseModel):
 class ArticleUpdateRequest(BaseModel):
     title: Optional[str] = None
     category: Optional[str] = None
+    content: Optional[str] = None
     status: Optional[str] = None
     image: Optional[str] = None
 

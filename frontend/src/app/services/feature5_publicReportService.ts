@@ -32,9 +32,21 @@ export const publicReportService = {
     return apiRequest<AdminArticleRecord[]>("/api/articles");
   },
 
+  async fetchPublishedArticles(): Promise<AdminArticleRecord[]> {
+    const data = await apiRequest<AdminArticleRecord[]>("/api/articles?status=Published");
+    return Array.isArray(data)
+      ? data.filter((article) => article.status.toLowerCase() === "published")
+      : [];
+  },
+
+  async fetchArticleDetail(articleId: number): Promise<AdminArticleRecord> {
+    return apiRequest<AdminArticleRecord>(`/api/articles/${articleId}`);
+  },
+
   async createArticle(payload: {
     title: string;
     category: string;
+    content?: string;
     status?: string;
     image?: string;
   }): Promise<AdminArticleRecord> {
@@ -46,7 +58,7 @@ export const publicReportService = {
 
   async updateArticle(
     articleId: number,
-    payload: { title?: string; category?: string; status?: string; image?: string }
+    payload: { title?: string; category?: string; content?: string; status?: string; image?: string }
   ): Promise<AdminArticleRecord> {
     return apiRequest<AdminArticleRecord>(`/api/articles/${articleId}`, {
       method: "PUT",

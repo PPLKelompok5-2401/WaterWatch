@@ -7,6 +7,7 @@ import { Stats } from "../components/Stats";
 import { ReportsGrid } from "../components/ReportsGrid";
 import { SimulationMap } from "../components/SimulationMap";
 import { HomeAbout } from "../components/HomeAbout";
+import { UserArticlesSection } from "../components/UserArticlesSection";
 import { Footer } from "../components/Footer";
 import { Button } from "../components/Button";
 import { AppIcon } from "../components/AppIcon";
@@ -89,6 +90,9 @@ export function Home() {
             )}
           </div>
         </div>
+      </section>
+      <section className="section">
+        <UserArticlesSection limit={3} showAllLink />
       </section>
       <HomeAbout onLearnMore={() => go("/tentang")} />
       <Footer />
