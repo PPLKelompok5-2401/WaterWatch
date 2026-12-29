@@ -1,5 +1,3 @@
-// TAHAP 1 (Fazril): Base AdminPanel WaterWatch (>1.406 baris utuh).
-// Lanjutan blok CRUD Users (Naila), Categories (Anggota 2), Tanggapan (Fadil), Articles (Brillyan), dan Tickets (Anggota 7) ditambahkan berurutan.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext";
@@ -293,30 +291,36 @@ export function AdminPanel() {
   const [articles, setArticles] = useState<AdminArticleRecord[]>([]);
   const [tickets, setTickets] = useState<AdminTicketRecord[]>([]);
 
-  // Modal state for creating article / adding user
+  // Modal state for creating article / adding user (Base v2)
   const [articleModalOpen, setArticleModalOpen] = useState(false);
   const [articleForm, setArticleForm] = useState({ title: "", category: "Edukasi Air", status: "Published", image: "" });
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [userForm, setUserForm] = useState({ name: "", email: "", password: "", role: "user" });
 
-  // === LANJUTAN CRUD NAILA (Users Edit & Delete) ===
+  // === LANJUTAN CRUD ANGGOTA 1 (Users Edit & Delete) ===
   const [editingUser, setEditingUser] = useState<AdminUserRecord | null>(null);
   const [editUserForm, setEditUserForm] = useState({ name: "", role: "user", account_status: "Aktif" });
 
-  // === LANJUTAN CRUD NAILA (Master Kategori C-R-U-D) ===
+  // === LANJUTAN CRUD ANGGOTA 2 (Master Kategori C-R-U-D) ===
   const [categoriesModalOpen, setCategoriesModalOpen] = useState(false);
   const [categoriesList, setCategoriesList] = useState<CategoryItem[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(false);
   const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
   const [categoryForm, setCategoryForm] = useState({ name: "", description: "" });
-  // === LANJUTAN CRUD FADIL (Tanggapan Admin C-R-U-D per Laporan) ===
+
+  // === LANJUTAN CRUD ANGGOTA 5 (Tanggapan Admin C-R-U-D per Laporan) ===
   const [activeReportForResponses, setActiveReportForResponses] = useState<Report | null>(null);
   const [newResponseText, setNewResponseText] = useState("");
   const [editingResponseId, setEditingResponseId] = useState<number | null>(null);
   const [editingResponseText, setEditingResponseText] = useState("");
-  // === LANJUTAN CRUD BRILLYAN (Full Edit Artikel Modal) ===
+
+  // === LANJUTAN CRUD ANGGOTA 6 (Full Edit Artikel Modal) ===
   const [editingArticle, setEditingArticle] = useState<AdminArticleRecord | null>(null);
   const [editArticleForm, setEditArticleForm] = useState({ title: "", category: "Edukasi Air", status: "Published", image: "" });
+
+  // === LANJUTAN CRUD ANGGOTA 7 (Full Edit & Delete Tiket Bantuan) ===
+  const [editingTicket, setEditingTicket] = useState<AdminTicketRecord | null>(null);
+  const [editTicketForm, setEditTicketForm] = useState({ subject: "", priority: "Sedang", status: "Terbuka" });
   const [crudBusy, setCrudBusy] = useState(false);
 
   const showToast = (message: string) => {
@@ -533,7 +537,7 @@ export function AdminPanel() {
   };
 
   // =========================================================================
-  // LANJUTAN HANDLER CRUD NAILA: Edit Penuh & Hapus Pengguna
+  // LANJUTAN HANDLER CRUD ANGGOTA 1: Edit Penuh & Hapus Pengguna
   // =========================================================================
   const openEditUserModal = (u: AdminUserRecord) => {
     setEditingUser(u);
@@ -584,7 +588,7 @@ export function AdminPanel() {
   };
 
   // =========================================================================
-  // LANJUTAN HANDLER CRUD NAILA: Master Kategori (C-R-U-D)
+  // LANJUTAN HANDLER CRUD ANGGOTA 2: Master Kategori (C-R-U-D)
   // =========================================================================
   const loadCategoriesModalData = async () => {
     setLoadingCategories(true);
@@ -654,7 +658,7 @@ export function AdminPanel() {
   };
 
   // =========================================================================
-  // LANJUTAN HANDLER CRUD FADIL: Tanggapan Admin (C-R-U-D)
+  // LANJUTAN HANDLER CRUD ANGGOTA 5 (Fadil): Tanggapan Admin (C-R-U-D)
   // =========================================================================
   const syncSingleReport = (updated: Report) => {
     setReports((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
@@ -719,7 +723,7 @@ export function AdminPanel() {
   };
 
   // =========================================================================
-  // LANJUTAN HANDLER CRUD BRILLYAN: Full Edit Artikel Edukasi
+  // LANJUTAN HANDLER CRUD ANGGOTA 6: Full Edit Artikel Edukasi
   // =========================================================================
   const openEditArticleModal = (art: AdminArticleRecord) => {
     setEditingArticle(art);
@@ -750,6 +754,55 @@ export function AdminPanel() {
       showToast("Artikel berhasil diperbarui");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal memperbarui artikel");
+    } finally {
+      setCrudBusy(false);
+    }
+  };
+
+  // =========================================================================
+  // LANJUTAN HANDLER CRUD ANGGOTA 7: Full Edit & Hapus Tiket Bantuan
+  // =========================================================================
+  const openEditTicketModal = (ticket: AdminTicketRecord) => {
+    setEditingTicket(ticket);
+    setEditTicketForm({
+      subject: ticket.subject,
+      priority: ticket.priority,
+      status: ticket.status,
+    });
+  };
+
+  const handleSaveEditTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTicket || !editTicketForm.subject.trim()) {
+      showToast("Subjek tiket wajib diisi");
+      return;
+    }
+    setCrudBusy(true);
+    try {
+      const updated = await timelineResponseService.updateTicket(editingTicket.id, {
+        subject: editTicketForm.subject.trim(),
+        priority: editTicketForm.priority,
+        status: editTicketForm.status,
+      });
+      setTickets((prev) => prev.map((t) => (t.id === editingTicket.id ? updated : t)));
+      setEditingTicket(null);
+      showToast(`Tiket ${editingTicket.id} berhasil diperbarui`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal memperbarui tiket");
+    } finally {
+      setCrudBusy(false);
+    }
+  };
+
+  const handleDeleteTicket = async (ticket: AdminTicketRecord) => {
+    if (!window.confirm(`Hapus tiket bantuan ${ticket.id}?`)) return;
+    setCrudBusy(true);
+    try {
+      await timelineResponseService.deleteTicket(ticket.id);
+      setTickets((prev) => prev.filter((t) => t.id !== ticket.id));
+      showToast(`Tiket ${ticket.id} berhasil dihapus`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal menghapus tiket");
     } finally {
       setCrudBusy(false);
     }
@@ -1122,7 +1175,12 @@ export function AdminPanel() {
                   />
                 )}
                 {section === "tickets" && (
-                  <TicketsSection tickets={tickets} onResolve={handleResolveTicket} />
+                  <TicketsSection
+                    tickets={tickets}
+                    onResolve={handleResolveTicket}
+                    onEdit={openEditTicketModal}
+                    onDelete={handleDeleteTicket}
+                  />
                 )}
               </>
             )}
@@ -1275,7 +1333,7 @@ export function AdminPanel() {
         </div>
       )}
 
-      {/* === MODAL EDIT PENGGUNA (CRUD Naila) === */}
+      {/* === MODAL EDIT PENGGUNA (CRUD Anggota 1) === */}
       {editingUser && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4">
           <form
@@ -1339,7 +1397,7 @@ export function AdminPanel() {
         </div>
       )}
 
-      {/* === MODAL KELOLA MASTER KATEGORI (CRUD Naila) === */}
+      {/* === MODAL KELOLA MASTER KATEGORI (CRUD Anggota 2) === */}
       {categoriesModalOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4">
           <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
@@ -1462,7 +1520,7 @@ export function AdminPanel() {
         </div>
       )}
 
-      {/* === MODAL TANGGAPAN ADMIN (CRUD Fadil) === */}
+      {/* === MODAL TANGGAPAN ADMIN (CRUD Anggota 5 - Fadil) === */}
       {activeReportForResponses && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4">
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
@@ -1590,7 +1648,7 @@ export function AdminPanel() {
         </div>
       )}
 
-      {/* === MODAL EDIT PENUH ARTIKEL (CRUD Brillyan) === */}
+      {/* === MODAL EDIT PENUH ARTIKEL (CRUD Anggota 6) === */}
       {editingArticle && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4">
           <form
@@ -1648,6 +1706,78 @@ export function AdminPanel() {
               <button
                 type="button"
                 onClick={() => setEditingArticle(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={crudBusy}
+                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700"
+              >
+                Simpan Perubahan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* === MODAL EDIT TIKET BANTUAN (CRUD Anggota 7) === */}
+      {editingTicket && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4">
+          <form
+            onSubmit={handleSaveEditTicket}
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <h3 className="text-base font-extrabold text-slate-900">
+              Edit Tiket Bantuan {editingTicket.id}
+            </h3>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600">Subjek Kendala</label>
+                <input
+                  value={editTicketForm.subject}
+                  onChange={(e) =>
+                    setEditTicketForm({ ...editTicketForm, subject: e.target.value })
+                  }
+                  className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400"
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600">Prioritas</label>
+                  <select
+                    value={editTicketForm.priority}
+                    onChange={(e) =>
+                      setEditTicketForm({ ...editTicketForm, priority: e.target.value })
+                    }
+                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400"
+                  >
+                    <option value="Rendah">Rendah</option>
+                    <option value="Sedang">Sedang</option>
+                    <option value="Tinggi">Tinggi</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600">Status</label>
+                  <select
+                    value={editTicketForm.status}
+                    onChange={(e) =>
+                      setEditTicketForm({ ...editTicketForm, status: e.target.value })
+                    }
+                    className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-400"
+                  >
+                    <option value="Terbuka">Terbuka</option>
+                    <option value="Dijawab">Dijawab</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingTicket(null)}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
               >
                 Batal
@@ -2061,9 +2191,13 @@ function ArticlesSection({
 function TicketsSection({
   tickets,
   onResolve,
+  onEdit,
+  onDelete,
 }: {
   tickets: AdminTicketRecord[];
   onResolve: (t: AdminTicketRecord) => void;
+  onEdit: (t: AdminTicketRecord) => void;
+  onDelete: (t: AdminTicketRecord) => void;
 }) {
   return (
     <div>
@@ -2075,7 +2209,7 @@ function TicketsSection({
         {tickets.map((ticket) => (
           <div
             key={ticket.id}
-            className="grid grid-cols-[1.6fr_.8fr_.55fr_.55fr_.6fr] items-center gap-4 px-6 py-4 hover:bg-blue-50/30"
+            className="grid grid-cols-[1.5fr_.75fr_.48fr_.48fr_.85fr] items-center gap-3 px-6 py-4 hover:bg-blue-50/30"
           >
             <div>
               <div className="flex items-center gap-2">
@@ -2100,13 +2234,29 @@ function TicketsSection({
             <Badge className={statusStyles[ticket.status] || "bg-slate-100 text-slate-600"}>
               {ticket.status}
             </Badge>
-            <button
-              onClick={() => onResolve(ticket)}
-              className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2.5 text-[10px] font-bold text-white hover:bg-blue-700"
-            >
-              <Icon name="send" size={13} />
-              {ticket.status === "Dijawab" ? "Buka Lagi" : "Tandai Dijawab"}
-            </button>
+            <div className="flex items-center justify-end gap-1.5">
+              <button
+                onClick={() => onResolve(ticket)}
+                className="flex items-center justify-center gap-1 rounded-lg bg-blue-600 px-2.5 py-2 text-[10px] font-bold text-white hover:bg-blue-700"
+              >
+                <Icon name="send" size={12} />
+                {ticket.status === "Dijawab" ? "Buka" : "Jawab"}
+              </button>
+              <button
+                aria-label="Edit tiket"
+                onClick={() => onEdit(ticket)}
+                className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:border-blue-200 hover:text-blue-600"
+              >
+                <Icon name="edit" size={13} />
+              </button>
+              <button
+                aria-label="Hapus tiket"
+                onClick={() => onDelete(ticket)}
+                className="grid h-8 w-8 place-items-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
+              >
+                <Icon name="trash" size={13} />
+              </button>
+            </div>
           </div>
         ))}
         {!tickets.length && (

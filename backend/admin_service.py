@@ -277,11 +277,100 @@ def delete_admin_response(
     return serialize_report(report, include_reporter_name=True)
 
 
+# =========================================================================
+# ANGGOTA 7: CRUD TIKET BANTUAN (/api/tickets & /api/tickets/mine)
+# =========================================================================
+@app.get("/api/tickets/mine")
+def list_my_tickets(
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    tickets = (
+        db.query(TicketModel)
+        .filter(TicketModel.user_id == current_user.id)
+        .order_by(TicketModel.created_at.desc())
+        .all()
+    )
+    return [serialize_ticket(t) for t in tickets]
 
-# =========================================================================
-# [TODO - PR #6 ADIT]: CRUD TIKET BANTUAN (/api/tickets & /api/tickets/mine)
-# Endpoint GET/POST/PUT/DELETE tiket bantuan ditambahkan pada PR #6.
-# =========================================================================
+
+@app.get("/api/tickets")
+def list_tickets(
+    _admin: UserModel = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    tickets = db.query(TicketModel).order_by(TicketModel.created_at.desc()).all()
+    return [serialize_ticket(t) for t in tickets]
+
+
+@app.post("/api/tickets", status_code=201)
+def create_ticket(
+    payload: TicketCreateRequest,
+    current_user: Optional[UserModel] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    if not payload.subject.strip():
+        raise HTTPException(status_code=400, detail="Subjek kendala wajib diisi.")
+    sender_name = (payload.sender or "").strip() or (current_user.name if current_user else "Warga")
+    count = db.query(TicketModel).count()
+    tid = f"TKT-{100 + count + 1:03d}"
+    while db.query(TicketModel).filter(TicketModel.id == tid).first():
+        count += 1
+        tid = f"TKT-{100 + count + 1:03d}"
+    initials = "".join(p[0] for p in sender_name.split()[:2]).upper() or "WR"
+
+    t = TicketModel(
+        id=tid,
+        user_id=current_user.id if current_user else None,
+        subject=payload.subject.strip(),
+        sender=sender_name,
+        initials=initials,
+        priority=payload.priority if payload.priority in ["Rendah", "Sedang", "Tinggi"] else "Sedang",
+        status="Terbuka",
+        time_label=format_timestamp(),
+    )
+    db.add(t)
+    db.commit()
+    db.refresh(t)
+    return serialize_ticket(t)
+
+
+@app.put("/api/tickets/{ticket_id}")
+def update_ticket(
+    ticket_id: str,
+    payload: TicketUpdateRequest,
+    _admin: UserModel = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    clean_id = ticket_id.lstrip("#")
+    t = db.query(TicketModel).filter(TicketModel.id == clean_id).first()
+    if not t:
+        raise HTTPException(status_code=404, detail="Tiket bantuan tidak ditemukan.")
+    if payload.subject is not None and payload.subject.strip():
+        t.subject = payload.subject.strip()
+    if payload.status is not None and payload.status.strip():
+        t.status = payload.status.strip()
+    if payload.priority is not None and payload.priority.strip():
+        t.priority = payload.priority.strip()
+    db.commit()
+    db.refresh(t)
+    return serialize_ticket(t)
+
+
+@app.delete("/api/tickets/{ticket_id}")
+def delete_ticket(
+    ticket_id: str,
+    _admin: UserModel = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    clean_id = ticket_id.lstrip("#")
+    t = db.query(TicketModel).filter(TicketModel.id == clean_id).first()
+    if not t:
+        raise HTTPException(status_code=404, detail="Tiket bantuan tidak ditemukan.")
+    db.delete(t)
+    db.commit()
+    return {"message": f"Tiket {clean_id} berhasil dihapus."}
+
 
 @app.get("/")
 def health():
